@@ -3266,3 +3266,9 @@ func BenchmarkNew(b *testing.B) {
 		New()
 	}
 }
+func TestPromiseReactionNilThis(t *testing.T) {
+	const SCRIPT = `
+	void Promise.resolve().finally(Array.prototype.findLast);
+	`
+	testScript(SCRIPT, _undefined, t)
+}
