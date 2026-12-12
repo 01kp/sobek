@@ -1271,6 +1271,33 @@ func toIntStrict(i int64) int {
 	return int(i)
 }
 
+// safeMul32 multiplies two non-negative ints and throws a RangeError if the product overflows. Only 32-bit
+// platforms can overflow here: the operands used by the TypedArray and DataView code are bounded by the
+// ECMAScript index range, which fits into an int on 64-bit platforms, so the check is a no-op there.
+// Adapted from dop251/goja d061563 for a base without safeMul.
+func safeMul32(left, right int) int {
+	if bits.UintSize == 32 {
+		res := left * right
+		if left == 0 || right == 0 || res/left == right {
+			return res
+		}
+		panic(rangeError("Integer overflow"))
+	}
+	return left * right
+}
+
+// safeAdd32 is like safeMul32, but for addition. See safeMul32.
+func safeAdd32(left, right int) int {
+	if bits.UintSize == 32 {
+		res := left + right
+		if (right > 0 && res < left) || (right < 0 && res > left) {
+			panic(rangeError("Integer overflow"))
+		}
+		return res
+	}
+	return left + right
+}
+
 func toIntClamp(i int64) int {
 	if bits.UintSize == 32 {
 		if i > math.MaxInt32 {
