@@ -577,7 +577,10 @@ func (r *Runtime) stringproto_repeat(call FunctionCall) Value {
 		return stringEmpty
 	}
 	num := toIntStrict(numInt)
-	r.checkStringLength(safeMul(s.Length(), num))
+	// Compare by division: s.Length()*num can overflow int, and this base has no safeMul.
+	if num > r.vm.maxStringLength/s.Length() {
+		r.throwInvalidStringLength()
+	}
 	a, u := devirtualizeString(s)
 	if u == nil {
 		var sb strings.Builder
