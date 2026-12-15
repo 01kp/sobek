@@ -14,6 +14,7 @@ that requires `github.com/grafana/sobek`.
 | Add benchmarks for the string length limit | Benchmarks for every path that checks the limit. | same as above |
 | Skip the string length checks when no limit is set | Computes no lengths when no limit is set. | same as above |
 | Check the repeat length without safeMul | The pinned base predates upstream's `safeMul`; `repeat` compares by division instead. Not needed once the base includes dop251/goja commit 30e9368. | none (local to this base) |
+| Security: fix integer overflows on 32-bit platforms in TypedArray and DataView constructors | Refuses a TypedArray or DataView length whose byte size overflows `int` (GHSA-99v7-w4pm-qq65). Adapted to a base without `safeMul`. Defense in depth: Oikapi's release builds are 64-bit, where the check is a no-op. | upstream goja d061563; drop when Sobek merges it |
 
 ## Rules
 
