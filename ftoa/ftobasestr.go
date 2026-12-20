@@ -20,13 +20,12 @@ func FToBaseStr(num float64, radix int) string {
 	}
 
 	dfloor := math.Floor(num)
-	ldfloor := int64(dfloor)
 	var intDigits string
-	if dfloor == float64(ldfloor) {
+	if dfloor < 1<<64 {
+		intDigits = strconv.FormatUint(uint64(dfloor), radix)
 		if negative {
-			ldfloor = -ldfloor
+			intDigits = "-" + intDigits
 		}
-		intDigits = strconv.FormatInt(ldfloor, radix)
 	} else {
 		floorBits := math.Float64bits(num)
 		exp := int(floorBits>>exp_shiftL) & exp_mask_shifted
