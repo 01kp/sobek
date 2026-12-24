@@ -3272,3 +3272,38 @@ func TestPromiseReactionNilThis(t *testing.T) {
 	`
 	testScript(SCRIPT, _undefined, t)
 }
+func TestToNarrowIntLargeFloat(t *testing.T) {
+	const SCRIPT = `
+	const values = [2**63, 2**63 + 2**11, -(2**63) - 2**11, 1e20, 1e300, -1e300, 2**53 + 2, -1.9, 255.9, Infinity, NaN];
+	for (const [ctor, expected] of [
+		[Int8Array, [0, 0, 0, 0, 0, 0, 2, -1, -1, 0, 0]],
+		[Uint8Array, [0, 0, 0, 0, 0, 0, 2, 255, 255, 0, 0]],
+		[Int16Array, [0, 2048, -2048, 0, 0, 0, 2, -1, 255, 0, 0]],
+		[Uint16Array, [0, 2048, 63488, 0, 0, 0, 2, 65535, 255, 0, 0]],
+	]) {
+		assert(compareArray(new ctor(values), expected), ctor.name + ": " + new ctor(values));
+	}
+	`
+	testScriptWithTestLib(SCRIPT, _undefined, t)
+}
+
+func TestToInt32LargeFloat(t *testing.T) {
+	vm := New()
+	v, err := vm.RunString(`
+		(Math.pow(2, 63) | 0) + "," +
+		(Math.pow(2, 63) >>> 0) + "," +
+		(1e20 | 0) + "," +
+		(-1e20 | 0) + "," +
+		((Math.pow(2, 63) + Math.pow(2, 31)) | 0) + "," +
+		((Math.pow(2, 32) + 1) | 0) + "," +
+		(-1.9 | 0) + "," +
+		String.fromCharCode(Math.pow(2, 63)).charCodeAt(0)
+	`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = "0,0,1661992960,-1661992960,-2147483648,1,-1,0"
+	if got := v.String(); got != want {
+		t.Fatalf("got %s, want %s", got, want)
+	}
+}
