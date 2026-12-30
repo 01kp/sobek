@@ -636,8 +636,10 @@ L:
 			}
 			fallthrough
 		case blockScope:
-			b.breaks = append(b.breaks, len(c.p.code))
-			c.emit(nil)
+			if !c.dummyMode {
+				b.breaks = append(b.breaks, len(c.p.code))
+				c.emit(nil)
+			}
 		case blockTry:
 			c.emit(leaveTry{})
 		case blockWith:
@@ -651,12 +653,18 @@ L:
 
 func (c *compiler) compileBreak(label *ast.Identifier, idx file.Idx) {
 	block := c.emitBlockExitCode(label, idx, true)
+	if c.dummyMode {
+		return
+	}
 	block.breaks = append(block.breaks, len(c.p.code))
 	c.emit(nil)
 }
 
 func (c *compiler) compileContinue(label *ast.Identifier, idx file.Idx) {
 	block := c.emitBlockExitCode(label, idx, false)
+	if c.dummyMode {
+		return
+	}
 	block.conts = append(block.conts, len(c.p.code))
 	c.emit(nil)
 }
