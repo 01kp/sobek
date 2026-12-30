@@ -149,6 +149,7 @@ func (r *Runtime) arrayproto_pop(call FunctionCall) Value {
 			//a._setLengthInt(l, false)
 			a.values[l] = nil
 			a.values = a.values[:l]
+			a.objCount--
 		} else {
 			val = _undefined
 		}
@@ -482,6 +483,9 @@ func (r *Runtime) arrayproto_splice(call FunctionCall) Value {
 	var src *arrayObject
 	if _, isArr := a.self.(*arrayObject); isArr && a != o {
 		src = r.checkStdArrayObjLen(o, length)
+		if src != nil && !src.lengthProp.writable {
+			src = nil
+		}
 	}
 	if src != nil {
 		if dst := r.checkStdArrayObjWithProto(a); dst != nil {
@@ -577,7 +581,7 @@ func (r *Runtime) arrayproto_unshift(call FunctionCall) Value {
 		if newSize >= maxInt {
 			panic(r.NewTypeError("Invalid array length"))
 		}
-		if arr := r.checkStdArrayObjWithProto(o); arr != nil && newSize < math.MaxUint32 {
+		if arr := r.checkStdArrayObjWithProto(o); arr != nil && arr.lengthProp.writable && newSize < math.MaxUint32 {
 			if int64(cap(arr.values)) >= newSize {
 				arr.values = arr.values[:newSize]
 				copy(arr.values[argCount:], arr.values[:length])
@@ -587,7 +591,7 @@ func (r *Runtime) arrayproto_unshift(call FunctionCall) Value {
 				arr.values = values
 			}
 			copy(arr.values, call.Arguments)
-			arr.objCount = int(arr.length)
+			arr.objCount = int(newSize)
 		} else {
 			for k := length - 1; k >= 0; k-- {
 				from := valueInt(k)
@@ -1038,11 +1042,8 @@ func (r *Runtime) arrayproto_reverse(call FunctionCall) Value {
 
 func (r *Runtime) arrayproto_shift(call FunctionCall) Value {
 	o := call.This.ToObject(r)
-	if a := r.checkStdArrayObjWithProto(o); a != nil {
+	if a := r.checkStdArrayObjWithProto(o); a != nil && a.lengthProp.writable {
 		if len(a.values) == 0 {
-			if !a.lengthProp.writable {
-				a.setLength(0, true) // will throw
-			}
 			return _undefined
 		}
 		first := a.values[0]
@@ -1050,6 +1051,7 @@ func (r *Runtime) arrayproto_shift(call FunctionCall) Value {
 		a.values[len(a.values)-1] = nil
 		a.values = a.values[:len(a.values)-1]
 		a.length--
+		a.objCount--
 		return first
 	}
 	length := toLength(o.self.getStr("length", nil))
@@ -1480,7 +1482,13 @@ func (r *Runtime) checkStdArrayObjLen(obj *Object, length int64) *arrayObject {
 
 func (r *Runtime) checkStdArrayObjWithProto(obj *Object) *arrayObject {
 	if arr := r.checkStdArrayObj(obj); arr != nil {
+		if arr.prototype == nil {
+			return arr
+		}
 		if p1, ok := arr.prototype.self.(*arrayObject); ok && p1.propValueCount == 0 {
+			if p1.prototype == nil {
+				return arr
+			}
 			if p2, ok := p1.prototype.self.(*baseObject); ok && p2.prototype == nil {
 				p2.ensurePropOrder()
 				if p2.idxPropCount == 0 {

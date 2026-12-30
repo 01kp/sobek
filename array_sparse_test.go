@@ -262,3 +262,60 @@ func TestSparseArrayExportToSlice(t *testing.T) {
 		}
 	}
 }
+
+func TestSparseArraySwitchByNonConfigurable(t *testing.T) {
+	const SCRIPT = `
+	var a = [1];
+	// This turns the array into a sparse one
+	Object.defineProperty(a, 100000, {value: 2});
+	a.length = 1;
+	assert.sameValue(a.length, 100001);
+	assert.sameValue(a[100000], 2);
+
+	a = [];
+	a[8000] = 0;
+	for (var i = 0; i < 1023; i++) {
+		a[i] = i;
+	}
+	// And this turns it back
+	Object.defineProperty(a, 1023, {value: 1023});
+	a.length = 0;
+	assert.sameValue(a.length, 1024);
+
+	a = [1];
+	Object.defineProperty(a, 100000, {get: function() { return 2; }});
+	a.length = 1;
+	assert.sameValue(a.length, 100001);
+	assert.sameValue(a[100000], 2);
+
+	a = [];
+	a[8000] = 0;
+	for (var j = 0; j < 1023; j++) {
+		a[j] = j;
+	}
+	Object.defineProperty(a, 1023, {get: function() { return 1023; }});
+	a.length = 0;
+	assert.sameValue(a.length, 1024);
+	assert.sameValue(a[1023], 1023);
+	`
+	testScriptWithTestLib(SCRIPT, _undefined, t)
+}
+
+func TestSparseArraySetLengthNonConfigurableAtNewLength(t *testing.T) {
+	const SCRIPT = `
+	var a = [];
+	a[100000] = 5; // make it sparse
+	Object.defineProperty(a, "5", {value: 42, configurable: false, writable: false});
+	var thrown = false;
+	try {
+		Object.defineProperty(a, "length", {value: 5});
+	} catch (e) {
+		thrown = e instanceof TypeError;
+	}
+	// The element at index 5 (== new length) is non-configurable, so the
+	// operation must fail and the element must be preserved (length becomes 6).
+	thrown && a.length === 6 && a[5] === 42 && a[100000] === undefined;
+	`
+
+	testScript(SCRIPT, valueTrue, t)
+}

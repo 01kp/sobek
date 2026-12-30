@@ -37,6 +37,8 @@ that requires `github.com/grafana/sobek`.
 | Stop endless native recursion before it overflows the goroutine stack | `function* g() { yield* g(); }` and a Proxy in its own prototype chain ended the process. | none yet; goja master has the fault (checked at 7afbd42) |
 | Limit the errors of the parser and the arrow function lists that it reads twice | 9000 labels `a:` gave 40 million errors and 4 GB. The parser adds one error for a repeated label and stops after 100 errors. `async (a = async (a = ...) => 1) => 1` doubled the work with each level; past 6 levels it is a `SyntaxError`. | none yet |
 | Limit the depth and the empty elements of an export, and chains of bound functions | `Export()` of a list of 3.5 million linked objects, a call of a long chain of bound functions, and an array with a length of 4e9 and no elements ended the process. | none yet |
+| Fixed comparison of wrapped Go maps (#956) | `record.m == record.m` was false, and `indexOf` did not find a Go map in a list: each read made a new wrapper, and wrappers were compared by address. | goja 44ff372 |
+| Fixed wrong element counters after removing or redefining array elements | After `pop()` or a shorter `length`, an array with a hole was read as one without: `includes(undefined)` was false, and `slice()` and `concat()` filled the hole. Also carries the null prototype check of a7bf126 (`Array.prototype.shift.call` on an array without a prototype ended in a nil pointer) and b1432c7 (shortening a sparse array removed a non-configurable element at the new length). | goja 6c3551f, parts of a7bf126, b1432c7 |
 
 "Move the export cycle test to the sobek package" belongs to the first of these.
 
@@ -52,7 +54,6 @@ them on this base:
 | 512cc95, 6179531, 21bca2d `ExportTo` and typed Go functions | No script value reaches `ExportTo`: only the type checker calls it, on its own results. The typed Go functions of the sandbox take only strings and integers. |
 | 1f8cfe3 wrapped Go arrays | No Go array reaches a script. |
 | 15751fc regexp2 2.19.0 | Oikapi refuses every pattern that needs regexp2. The overflow was in the transformer, which has its own limit now. |
-| 6c3551f element counters of arrays | Wrong answers about holes after an array with holes is changed. No panic. Open. |
 | 86f0890 `Function` constructor | The sandbox removes `Function` and every path to it. |
 
 ## Rules

@@ -37,7 +37,7 @@ func (a *sparseArrayObject) _setLengthInt(l uint32, throw bool) bool {
 			// Slow path
 			for i := len(a.items) - 1; i >= 0; i-- {
 				item := a.items[i]
-				if item.idx <= l {
+				if item.idx < l {
 					break
 				}
 				if prop, ok := item.value.(*valueProperty); ok {
@@ -342,6 +342,7 @@ func (a *sparseArrayObject) _defineIdxProperty(idx uint32, desc PropertyDescript
 	if i < len(a.items) && a.items[i].idx == idx {
 		existing = a.items[i].value
 	}
+	_, wasProp := existing.(*valueProperty)
 	prop, ok := a.baseObject._defineOwnProperty(unistring.String(strconv.FormatUint(uint64(idx), 10)), existing, desc, throw)
 	if ok {
 		if idx >= a.length {
@@ -361,13 +362,23 @@ func (a *sparseArrayObject) _defineIdxProperty(idx uint32, desc PropertyDescript
 					a.length = idx + 1
 				}
 			} else {
-				a.val.self.(*arrayObject).values[idx] = prop
+				ar := a.val.self.(*arrayObject)
+				ar.values[idx] = prop
+				ar.objCount++
+				if _, ok := prop.(*valueProperty); ok {
+					ar.propValueCount++
+				}
+				return true
 			}
 		} else {
 			a.items[i].value = prop
 		}
 		if _, ok := prop.(*valueProperty); ok {
-			a.propValueCount++
+			if !wasProp {
+				a.propValueCount++
+			}
+		} else if wasProp {
+			a.propValueCount--
 		}
 	}
 	return ok
