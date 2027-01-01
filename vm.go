@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"math/big"
+	"math/bits"
 	"reflect"
 	"strconv"
 	"strings"
@@ -1453,7 +1454,7 @@ func (_mul) exec(vm *vm) {
 		}
 	case *valueBigInt:
 		if right, ok := right.(*valueBigInt); ok {
-			result = (*valueBigInt)(new(big.Int).Mul((*big.Int)(left), (*big.Int)(right)))
+			result = (*valueBigInt)(bigIntMul((*big.Int)(left), (*big.Int)(right)))
 			goto end
 		}
 		panic(errMixBigIntType)
@@ -1485,7 +1486,7 @@ func (_exp) exec(vm *vm) {
 			if (*big.Int)(y).Cmp(big.NewInt(0)) < 0 {
 				panic(vm.r.newError(vm.r.getRangeError(), "exponent must be positive"))
 			}
-			result = (*valueBigInt)(new(big.Int).Exp((*big.Int)(x), (*big.Int)(y), nil))
+			result = (*valueBigInt)(bigIntExp((*big.Int)(x), (*big.Int)(y)))
 			goto end
 		}
 		panic(errMixBigIntType)
@@ -1809,6 +1810,60 @@ func (_bnot) exec(vm *vm) {
 	vm.pc++
 }
 
+// maxBigIntBits is the largest size of a BigInt that an operator or a conversion makes. The arithmetic is one native
+// call that Interrupt() cannot stop, and its result is allocated at once, so the size has to be checked first. The limit
+// is the one of SpiderMonkey (about 315000 decimal digits). Upstream limits only shifts, to 1<<30 bits as V8 does; a
+// multiplication of that size runs for hours.
+const maxBigIntBits = 1 << 20
+
+func checkBigIntBits(n uint64) {
+	if n > maxBigIntBits {
+		panic(rangeError("Maximum BigInt size exceeded"))
+	}
+}
+
+func bigIntMul(x, y *big.Int) *big.Int {
+	if x.Sign() != 0 && y.Sign() != 0 {
+		checkBigIntBits(uint64(x.BitLen()) + uint64(y.BitLen()) - 1)
+	}
+	return new(big.Int).Mul(x, y)
+}
+
+// bigIntExp returns x ** y for y >= 0.
+func bigIntExp(x, y *big.Int) *big.Int {
+	if l := x.BitLen(); l > 1 {
+		// The result has more than (l-1)*y bits.
+		hi, lo := uint64(1), uint64(0)
+		if y.IsUint64() {
+			hi, lo = bits.Mul64(uint64(l-1), y.Uint64())
+		}
+		if hi != 0 {
+			lo = math.MaxUint64
+		}
+		checkBigIntBits(lo)
+	}
+	return new(big.Int).Exp(x, y, nil)
+}
+
+// bigIntShift returns x << n, or x >> -n if n is negative.
+func bigIntShift(x, n *big.Int) *big.Int {
+	k := new(big.Int).Abs(n)
+	if n.Sign() > 0 {
+		if x.Sign() == 0 {
+			return new(big.Int)
+		}
+		if !k.IsInt64() {
+			checkBigIntBits(math.MaxUint64)
+		}
+		checkBigIntBits(uint64(x.BitLen()) + k.Uint64())
+		return new(big.Int).Lsh(x, uint(k.Uint64()))
+	}
+	if k.BitLen() > bits.UintSize {
+		return new(big.Int).Rsh(x, math.MaxUint)
+	}
+	return new(big.Int).Rsh(x, uint(k.Uint64()))
+}
+
 type _sal struct{}
 
 var sal _sal
@@ -1820,12 +1875,7 @@ func (_sal) exec(vm *vm) {
 
 	if left, ok := left.(*valueBigInt); ok {
 		if right, ok := right.(*valueBigInt); ok {
-			n := uint((*big.Int)(right).Uint64())
-			if (*big.Int)(right).Sign() < 0 {
-				result = (*valueBigInt)(new(big.Int).Rsh((*big.Int)(left), n))
-			} else {
-				result = (*valueBigInt)(new(big.Int).Lsh((*big.Int)(left), n))
-			}
+			result = (*valueBigInt)(bigIntShift((*big.Int)(left), (*big.Int)(right)))
 			goto end
 		}
 		panic(errMixBigIntType)
@@ -1851,12 +1901,7 @@ func (_sar) exec(vm *vm) {
 
 	if left, ok := left.(*valueBigInt); ok {
 		if right, ok := right.(*valueBigInt); ok {
-			n := uint((*big.Int)(right).Uint64())
-			if (*big.Int)(right).Sign() < 0 {
-				result = (*valueBigInt)(new(big.Int).Lsh((*big.Int)(left), n))
-			} else {
-				result = (*valueBigInt)(new(big.Int).Rsh((*big.Int)(left), n))
-			}
+			result = (*valueBigInt)(bigIntShift((*big.Int)(left), new(big.Int).Neg((*big.Int)(right))))
 			goto end
 		}
 		panic(errMixBigIntType)

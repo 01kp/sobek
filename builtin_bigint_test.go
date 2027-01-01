@@ -115,3 +115,46 @@ assert.sameValue(0 <= 1n, true, "le");
 `
 	testScriptWithTestLib(SCRIPT, _undefined, t)
 }
+
+func TestBigIntAsIntNLargeBits(t *testing.T) {
+	const SCRIPT = `
+	assert.sameValue(BigInt.asIntN(2 ** 53 - 1, 1n << 63n), 1n << 63n, "asIntN max bits positive");
+	assert.sameValue(BigInt.asIntN(2 ** 53 - 1, -(1n << 63n)), -(1n << 63n), "asIntN max bits negative");
+	assert.sameValue(BigInt.asUintN(2 ** 53 - 1, 1n << 63n), 1n << 63n, "asUintN max bits");
+	assert.sameValue(BigInt.asUintN(64, -1n), (1n << 64n) - 1n, "asUintN wraps");
+	assert.sameValue(BigInt.asIntN(64, 1n << 63n), -(1n << 63n), "asIntN wraps");
+	assert.sameValue(BigInt.asIntN(0, 0n), 0n, "asIntN zero bits");
+	assert.throws(RangeError, () => BigInt.asUintN(2 ** 53 - 1, -1n));
+	`
+	testScriptWithTestLib(SCRIPT, _undefined, t)
+}
+
+func TestBigIntMaxSize(t *testing.T) {
+	const SCRIPT = `
+	const max = 2n ** 20n;
+	assert.throws(RangeError, () => 1n << (2n ** 40n), "shift left");
+	assert.throws(RangeError, () => 1n << (2n ** 64n), "shift left by more than 64 bits");
+	assert.throws(RangeError, () => 1n >> -(2n ** 40n), "shift right by a negative count");
+	assert.throws(RangeError, () => 1n << max, "one bit too many");
+	assert.throws(RangeError, () => 3n ** (10n ** 9n), "power");
+	assert.throws(RangeError, () => 2n ** (2n ** 65n), "power of more than 64 bits");
+	assert.throws(RangeError, () => { for (let x = 3n;;) { x *= x; } }, "multiplication");
+	assert.throws(RangeError, () => BigInt("9".repeat(2 ** 20 + 1)), "string");
+
+	const largest = 1n << (max - 1n);
+	assert.sameValue(largest >> (max - 1n), 1n);
+	assert.sameValue(2n ** (max - 1n), largest);
+	assert.sameValue((1n << (max / 2n)) * (1n << (max / 2n - 1n)), largest);
+	assert.sameValue(0n << (2n ** 64n), 0n);
+	assert.sameValue(0n * largest, 0n);
+	assert.sameValue(5n >> (2n ** 64n), 0n);
+	assert.sameValue(-5n >> (2n ** 64n), -1n);
+	assert.sameValue(1n ** (2n ** 65n), 1n);
+	assert.sameValue((-1n) ** (2n ** 65n + 1n), -1n);
+	assert.sameValue((-3n) ** 3n, -27n);
+	assert.sameValue(-5n << 2n, -20n);
+	assert.sameValue(-5n >> 1n, -3n);
+	assert.sameValue(123456789012345678901234567890n * 10n, BigInt("1234567890123456789012345678900"));
+	`
+	testScriptWithTestLib(SCRIPT, _undefined, t)
+}

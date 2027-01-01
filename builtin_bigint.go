@@ -186,6 +186,8 @@ func stringToBigInt(str string) (*big.Int, error) {
 	if err != nil {
 		switch {
 		case isRangeErr(err):
+			// A digit is at least one bit, and the conversion of a decimal string is quadratic.
+			checkBigIntBits(uint64(len(str)))
 			bigint.SetString(str, 0)
 		case err == strconv.ErrSyntax:
 		default:
@@ -245,6 +247,11 @@ func (r *Runtime) bigint_asIntN(call FunctionCall) Value {
 	}
 	bigint := toBigInt(call.Argument(1))
 
+	// Avoid allocating 2^bits when the value is already in range.
+	if b := (*big.Int)(bigint); bits > 0 && b.BitLen() < bits {
+		return bigint
+	}
+
 	twoToBits := new(big.Int).Lsh(big.NewInt(1), uint(bits))
 	mod := new(big.Int).Mod((*big.Int)(bigint), twoToBits)
 	if bits > 0 && mod.Cmp(new(big.Int).Lsh(big.NewInt(1), uint(bits-1))) >= 0 {
@@ -263,6 +270,11 @@ func (r *Runtime) bigint_asUintN(call FunctionCall) Value {
 		panic(r.NewTypeError("Invalid value: not (convertible to) a safe integer"))
 	}
 	bigint := (*big.Int)(toBigInt(call.Argument(1)))
+	// Avoid allocating 2^bits when the value is already in range.
+	if bigint.Sign() >= 0 && bigint.BitLen() <= bits {
+		return (*valueBigInt)(bigint)
+	}
+	checkBigIntBits(uint64(bits))
 	ret := new(big.Int).Mod(bigint, new(big.Int).Lsh(big.NewInt(1), uint(bits)))
 	return (*valueBigInt)(ret)
 }
