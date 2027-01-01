@@ -27,6 +27,10 @@ that requires `github.com/grafana/sobek`.
 | Fixed conversion of out-of-bounds values to int8, uint8 and int16. | `1e20 \| 0` and typed arrays gave 0. Also carries `floatToUint32` of ec3ad0e. | goja 5d2a79e |
 | Fixed panics and lost values when defining properties of wrapped Go values without a value (#953) | `Object.seal(record)` panicked; `Object.defineProperty` without a value cleared an element of a Go slice. | goja 5aa2672 |
 | Fix panics in array built-ins when a script changes the array during the call | The part of goja 91b1f96 that a script reaches on this base. | part of goja 91b1f96 |
+| Fixed stack corruption when assigning to the name of a function expression | The value stayed on the stack, and a later `catch` or argument read it. | goja cec5b1a |
+| Fixed stack corruption when an optional chain containing a call short-circuits | `f("a", x?.m(...args))` with no `x` called the wrong value. | goja 713fcc0 |
+| Fixed dead code compilation corrupting live bytecode and scopes | A `continue` or `break` in an `if (false)` block after a declaration was refused as a compiler bug, or changed the code around it. | goja d497397 |
+| Fixed panic on syntax errors in functions in dead code | Repairs the commit before it. | goja 20ff6a5 |
 | Limit the nesting depth of groups in the regexp transformer | `new RegExp("(".repeat(8e6))` ended the process. | none: later versions of goja and Sobek have no such transformer |
 | Limit the size of a BigInt that a script can make | 1048576 bits. Includes goja 82fa4bf and the shift part of bae9ed6. | none yet; upstream limits only shifts, to 1 << 30 bits |
 | Stop endless native recursion before it overflows the goroutine stack | `function* g() { yield* g(); }` and a Proxy in its own prototype chain ended the process. | none yet; goja master has the fault (checked at 7afbd42) |
@@ -45,6 +49,7 @@ them on this base:
 | 512cc95, 6179531, 21bca2d `ExportTo` and typed Go functions | No script value reaches `ExportTo`: only the type checker calls it, on its own results. The typed Go functions of the sandbox take only strings and integers. |
 | 1f8cfe3 wrapped Go arrays | No Go array reaches a script. |
 | 15751fc regexp2 2.19.0 | Oikapi refuses every pattern that needs regexp2. The overflow was in the transformer, which has its own limit now. |
+| 6c3551f element counters of arrays | Wrong answers about holes after an array with holes is changed. No panic. Open. |
 | 86f0890 `Function` constructor | The sandbox removes `Function` and every path to it. |
 
 ## Rules
