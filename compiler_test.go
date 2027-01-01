@@ -2,6 +2,7 @@ package sobek
 
 import (
 	"os"
+	"strings"
 	"sync"
 	"testing"
 	"unsafe"
@@ -6382,4 +6383,22 @@ func TestDummyModeNoScopeSideEffects(t *testing.T) {
 	checkStashless("f", `function f(a) { if (false) { eval("x"); } return a; }`)
 	checkStashless("g", `function g() { if (false) { arguments; } return 1; }`)
 	checkStashless("h", `function h() { if (false) { (() => a); } var a = 1; return a; }`)
+}
+
+func TestSyntaxErrorInDeadCodeFunction(t *testing.T) {
+	// The code before the dead branch must be longer than the code of the function with the error.
+	prefix := "var a = 0;" + strings.Repeat("a = a + 1;", 50)
+	const fn = "(function() { let x; let x; });"
+	for _, src := range []string{
+		"if (false) { " + fn + " }",
+		"if (true) {} else { " + fn + " }",
+		"while (false) { " + fn + " }",
+		"for (; false;) { " + fn + " }",
+		"L: { a; break L; " + fn + " }",
+	} {
+		_, err := Compile("", prefix+src, false)
+		if _, ok := err.(*CompilerSyntaxError); !ok {
+			t.Errorf("%s: expected syntax error, got %v", src, err)
+		}
+	}
 }
