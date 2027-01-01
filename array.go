@@ -496,7 +496,7 @@ func (a *arrayObject) export(ctx *objectExportCtx) interface{} {
 	if v, exists := ctx.get(a.val); exists {
 		return v
 	}
-	arr := make([]interface{}, a.length)
+	arr := ctx.newArray(a.val.runtime, a.length, len(a.values))
 	ctx.put(a.val, arr)
 	if a.propValueCount == 0 && a.length == uint32(len(a.values)) && uint32(a.objCount) == a.length {
 		for i, v := range a.values {

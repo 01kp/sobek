@@ -132,6 +132,7 @@ type wrappedFuncObject struct {
 }
 
 type boundFuncObject struct {
+	argCount int // including those of the wrapped function when it is a bound function too
 	nativeFuncObject
 	wrapped *Object
 }
@@ -589,6 +590,8 @@ func (f *nativeFuncObject) assertConstructor() func(args []Value, newTarget *Obj
 }
 
 func (f *boundFuncObject) hasInstance(v Value) bool {
+	f.val.runtime.vm.enterNative()
+	defer f.val.runtime.vm.leaveNative()
 	return instanceOfOperator(v, f.wrapped)
 }
 

@@ -127,6 +127,8 @@ func (r *Runtime) boundCallable(target func(FunctionCall) Value, boundArgs []Val
 		this = _undefined
 	}
 	return func(call FunctionCall) Value {
+		r.vm.enterNative()
+		defer r.vm.leaveNative()
 		a := append(args, call.Arguments...)
 		return target(FunctionCall{
 			This:      this,
@@ -145,6 +147,8 @@ func (r *Runtime) boundConstruct(f *Object, target func([]Value, *Object) *Objec
 		copy(args, boundArgs[1:])
 	}
 	return func(fargs []Value, newTarget *Object) *Object {
+		r.vm.enterNative()
+		defer r.vm.leaveNative()
 		a := append(args, fargs...)
 		if newTarget == f {
 			newTarget = nil
@@ -152,6 +156,10 @@ func (r *Runtime) boundConstruct(f *Object, target func([]Value, *Object) *Objec
 		return target(a, newTarget)
 	}
 }
+
+// maxChainedBoundArgs limits the arguments of a bound function made from bound functions. Each of them copies the
+// arguments of all those before it in one native call.
+const maxChainedBoundArgs = 16384
 
 func (r *Runtime) functionproto_bind(call FunctionCall) Value {
 	obj := r.toObject(call.This)
@@ -195,11 +203,20 @@ lenNotInt:
 		nameStr = nameStr.Concat(s)
 	}
 
+	argCount := max(len(call.Arguments)-1, 0)
+	if target, ok := obj.self.(*boundFuncObject); ok {
+		argCount += target.argCount
+		if argCount > maxChainedBoundArgs {
+			panic(r.newError(r.getRangeError(), "Too many bound arguments"))
+		}
+	}
+
 	v := &Object{runtime: r}
 	ff := r.newNativeFuncAndConstruct(v, r.boundCallable(fcall, call.Arguments), r.boundConstruct(v, construct, call.Arguments), nil, nameStr.string(), l)
 	bf := &boundFuncObject{
 		nativeFuncObject: *ff,
 		wrapped:          obj,
+		argCount:         argCount,
 	}
 	bf.prototype = obj.self.proto()
 	v.self = bf

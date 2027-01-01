@@ -433,7 +433,7 @@ func (a *sparseArrayObject) export(ctx *objectExportCtx) interface{} {
 	if v, exists := ctx.get(a.val); exists {
 		return v
 	}
-	arr := make([]interface{}, a.length)
+	arr := ctx.newArray(a.val.runtime, a.length, len(a.items))
 	ctx.put(a.val, arr)
 	var prevIdx uint32
 	for _, item := range a.items {

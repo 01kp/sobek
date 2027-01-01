@@ -146,6 +146,21 @@ type objectExportCacheItem map[reflect.Type]interface{}
 
 type objectExportCtx struct {
 	cache map[*Object]interface{}
+	holes uint64
+}
+
+// maxExportHoles limits the elements without a value in the arrays of one Export() call. An array can have a length of
+// 2 ** 32 - 1 and no elements, and the exported slice has room for all of them.
+const maxExportHoles = 1 << 20
+
+func (ctx *objectExportCtx) newArray(r *Runtime, length uint32, elements int) []interface{} {
+	if uint64(length) > uint64(elements) {
+		ctx.holes += uint64(length) - uint64(elements)
+		if ctx.holes > maxExportHoles {
+			panic(r.newError(r.getRangeError(), "Too many empty array elements to export"))
+		}
+	}
+	return make([]interface{}, length)
 }
 
 type objectImpl interface {

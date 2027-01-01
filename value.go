@@ -1132,6 +1132,8 @@ func (s *Symbol) hash(*maphash.Hash) uint64 {
 
 func exportValue(v Value, ctx *objectExportCtx) interface{} {
 	if obj, ok := v.(*Object); ok {
+		obj.runtime.vm.enterNative()
+		defer obj.runtime.vm.leaveNative()
 		return obj.self.export(ctx)
 	}
 	return v.Export()
