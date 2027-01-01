@@ -43,7 +43,13 @@ type _RegExp_parser struct {
 
 	dotAll  bool // Enable dotAll mode
 	unicode bool
+
+	depth int // The number of groups that are open
 }
+
+// maxRegexpNestingDepth limits the nesting of groups. Each level is a level of native recursion, and a goroutine stack
+// overflow is a fatal error rather than a panic. Go's regexp refuses capturing groups past 1000 levels by itself.
+const maxRegexpNestingDepth = 10000
 
 // TransformRegExp transforms a JavaScript pattern into  a Go "regexp" pattern.
 //
@@ -166,6 +172,14 @@ func (self *_RegExp_parser) scan() {
 
 // (...)
 func (self *_RegExp_parser) scanGroup() {
+	self.depth++
+	defer func() { self.depth-- }()
+	if self.depth > maxRegexpNestingDepth {
+		self.error(true, "Maximum nesting depth exceeded")
+		self.chr, self.chrOffset, self.offset = -1, self.length, self.length
+		return
+	}
+
 	str := self.str[self.chrOffset:]
 	if len(str) > 1 { // A possibility of (?= or (?!
 		if str[0] == '?' {
