@@ -102,7 +102,8 @@ type _parser struct {
 
 	errors ErrorList
 
-	depth int
+	depth  int // The number of productions that are open
+	height int // At least the height of the tree that is parsed since the innermost open production started
 
 	recover struct {
 		// Scratch when trying to seek to the next statement, etc.
@@ -230,17 +231,34 @@ func (self *_parser) parse() (*ast.Program, error) {
 
 const maxNestingDepth = 10000
 
-func (self *_parser) enterNesting() {
+// enterNesting opens a production. The caller must defer leaveNesting() with its result.
+func (self *_parser) enterNesting() (outerHeight int) {
 	self.depth++
-	if self.depth == maxNestingDepth+1 {
+	self.checkNesting(self.depth)
+	outerHeight = self.height
+	self.height = 0
+	return outerHeight
+}
+
+func (self *_parser) leaveNesting(outerHeight int) {
+	self.depth--
+	self.addLink()
+	self.height = max(self.height, outerHeight)
+}
+
+// addLink counts a node that has the tree before it as a child. A chain such as a + b + c or a.b.c nests to the left,
+// without an open production, and the compiler recurses over it.
+func (self *_parser) addLink() {
+	self.height++
+	self.checkNesting(self.height)
+}
+
+func (self *_parser) checkNesting(level int) {
+	if level == maxNestingDepth+1 {
 		self.error(self.idx, "Maximum nesting depth exceeded")
 		self.chr, self.chrOffset, self.offset = -1, self.length, self.length
 		self.token, self.literal, self.parsedLiteral, self.idx = token.EOF, "", "", self.idxOf(self.length)
 	}
-}
-
-func (self *_parser) leaveNesting() {
-	self.depth--
 }
 
 func (self *_parser) next() {

@@ -719,8 +719,7 @@ func (self *_parser) parseBracketMember(left ast.Expression) ast.Expression {
 }
 
 func (self *_parser) parseNewExpression() ast.Expression {
-	self.enterNesting()
-	defer self.leaveNesting()
+	defer self.leaveNesting(self.enterNesting())
 	idx := self.expect(token.NEW)
 	if self.token == token.PERIOD {
 		self.next()
@@ -777,10 +776,13 @@ L:
 	for {
 		switch self.token {
 		case token.PERIOD:
+			self.addLink()
 			left = self.parseDotMember(left)
 		case token.LEFT_BRACKET:
+			self.addLink()
 			left = self.parseBracketMember(left)
 		case token.BACKTICK:
+			self.addLink()
 			left = self.parseTaggedTemplateLiteral(left)
 		default:
 			break L
@@ -837,10 +839,13 @@ L:
 	for {
 		switch self.token {
 		case token.PERIOD:
+			self.addLink()
 			left = self.parseDotMember(left)
 		case token.LEFT_BRACKET:
+			self.addLink()
 			left = self.parseBracketMember(left)
 		case token.LEFT_PARENTHESIS:
+			self.addLink()
 			left = self.parseCallExpression(left)
 		case token.BACKTICK:
 			if optionalChain {
@@ -848,6 +853,7 @@ L:
 				self.nextStatement()
 				return &ast.BadExpression{From: start, To: self.idx}
 			}
+			self.addLink()
 			left = self.parseTaggedTemplateLiteral(left)
 		case token.QUESTION_DOT:
 			optionalChain = true
@@ -857,6 +863,7 @@ L:
 			case token.LEFT_BRACKET, token.LEFT_PARENTHESIS, token.BACKTICK:
 				self.next()
 			default:
+				self.addLink()
 				left = self.parseDotMember(left)
 			}
 		default:
@@ -918,8 +925,7 @@ func (self *_parser) parseUpdateExpression() ast.Expression {
 }
 
 func (self *_parser) parseUnaryExpression() ast.Expression {
-	self.enterNesting()
-	defer self.leaveNesting()
+	defer self.leaveNesting(self.enterNesting())
 
 	switch self.token {
 	case token.PLUS, token.MINUS, token.NOT, token.BITWISE_NOT:
@@ -974,8 +980,7 @@ func (self *_parser) parseExponentiationExpression() ast.Expression {
 	left := self.parseUnaryExpression()
 
 	if self.token == token.EXPONENT {
-		self.enterNesting()
-		defer self.leaveNesting()
+		defer self.leaveNesting(self.enterNesting())
 		if !parenthesis {
 			if u, isUnary := left.(*ast.UnaryExpression); isUnary && u.Operator != token.INCREMENT && u.Operator != token.DECREMENT {
 				self.error(self.idx, "Unary operator used immediately before exponentiation expression. Parenthesis must be used to disambiguate operator precedence")
@@ -983,6 +988,7 @@ func (self *_parser) parseExponentiationExpression() ast.Expression {
 		}
 		for {
 			self.next()
+			self.addLink()
 			left = &ast.BinaryExpression{
 				Operator: token.EXPONENT,
 				Left:     left,
@@ -1004,6 +1010,7 @@ func (self *_parser) parseMultiplicativeExpression() ast.Expression {
 		self.token == token.REMAINDER {
 		tkn := self.token
 		self.next()
+		self.addLink()
 		left = &ast.BinaryExpression{
 			Operator: tkn,
 			Left:     left,
@@ -1020,6 +1027,7 @@ func (self *_parser) parseAdditiveExpression() ast.Expression {
 	for self.token == token.PLUS || self.token == token.MINUS {
 		tkn := self.token
 		self.next()
+		self.addLink()
 		left = &ast.BinaryExpression{
 			Operator: tkn,
 			Left:     left,
@@ -1037,6 +1045,7 @@ func (self *_parser) parseShiftExpression() ast.Expression {
 		self.token == token.UNSIGNED_SHIFT_RIGHT {
 		tkn := self.token
 		self.next()
+		self.addLink()
 		left = &ast.BinaryExpression{
 			Operator: tkn,
 			Left:     left,
@@ -1078,6 +1087,7 @@ func (self *_parser) parseRelationalExpression() ast.Expression {
 	case token.LESS, token.LESS_OR_EQUAL, token.GREATER, token.GREATER_OR_EQUAL:
 		tkn := self.token
 		self.next()
+		self.addLink()
 		return &ast.BinaryExpression{
 			Operator:   tkn,
 			Left:       left,
@@ -1087,6 +1097,7 @@ func (self *_parser) parseRelationalExpression() ast.Expression {
 	case token.INSTANCEOF:
 		tkn := self.token
 		self.next()
+		self.addLink()
 		return &ast.BinaryExpression{
 			Operator: tkn,
 			Left:     left,
@@ -1098,6 +1109,7 @@ func (self *_parser) parseRelationalExpression() ast.Expression {
 		}
 		tkn := self.token
 		self.next()
+		self.addLink()
 		return &ast.BinaryExpression{
 			Operator: tkn,
 			Left:     left,
@@ -1115,6 +1127,7 @@ func (self *_parser) parseEqualityExpression() ast.Expression {
 		self.token == token.STRICT_EQUAL || self.token == token.STRICT_NOT_EQUAL {
 		tkn := self.token
 		self.next()
+		self.addLink()
 		left = &ast.BinaryExpression{
 			Operator:   tkn,
 			Left:       left,
@@ -1132,6 +1145,7 @@ func (self *_parser) parseBitwiseAndExpression() ast.Expression {
 	for self.token == token.AND {
 		tkn := self.token
 		self.next()
+		self.addLink()
 		left = &ast.BinaryExpression{
 			Operator: tkn,
 			Left:     left,
@@ -1148,6 +1162,7 @@ func (self *_parser) parseBitwiseExclusiveOrExpression() ast.Expression {
 	for self.token == token.EXCLUSIVE_OR {
 		tkn := self.token
 		self.next()
+		self.addLink()
 		left = &ast.BinaryExpression{
 			Operator: tkn,
 			Left:     left,
@@ -1164,6 +1179,7 @@ func (self *_parser) parseBitwiseOrExpression() ast.Expression {
 	for self.token == token.OR {
 		tkn := self.token
 		self.next()
+		self.addLink()
 		left = &ast.BinaryExpression{
 			Operator: tkn,
 			Left:     left,
@@ -1180,6 +1196,7 @@ func (self *_parser) parseLogicalAndExpression() ast.Expression {
 	for self.token == token.LOGICAL_AND {
 		tkn := self.token
 		self.next()
+		self.addLink()
 		left = &ast.BinaryExpression{
 			Operator: tkn,
 			Left:     left,
@@ -1207,6 +1224,7 @@ func (self *_parser) parseLogicalOrExpression() ast.Expression {
 			switch self.token {
 			case token.LOGICAL_OR:
 				self.next()
+				self.addLink()
 				left = &ast.BinaryExpression{
 					Operator: token.LOGICAL_OR,
 					Left:     left,
@@ -1232,6 +1250,7 @@ func (self *_parser) parseLogicalOrExpression() ast.Expression {
 					goto mixed
 				}
 
+				self.addLink()
 				left = &ast.BinaryExpression{
 					Operator: token.COALESCE,
 					Left:     left,
@@ -1314,8 +1333,7 @@ func (self *_parser) parseSingleArgArrowFunction(start file.Idx, async bool) ast
 }
 
 func (self *_parser) parseAssignmentExpression() ast.Expression {
-	self.enterNesting()
-	defer self.leaveNesting()
+	defer self.leaveNesting(self.enterNesting())
 	start := self.idx
 	parenthesis := false
 	async := false

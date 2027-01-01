@@ -31,6 +31,7 @@ that requires `github.com/grafana/sobek`.
 | Fixed stack corruption when an optional chain containing a call short-circuits | `f("a", x?.m(...args))` with no `x` called the wrong value. | goja 713fcc0 |
 | Fixed dead code compilation corrupting live bytecode and scopes | A `continue` or `break` in an `if (false)` block after a declaration was refused as a compiler bug, or changed the code around it. | goja d497397 |
 | Fixed panic on syntax errors in functions in dead code | Repairs the commit before it. | goja 20ff6a5 |
+| Count chains of operators and members in the nesting depth of the parser | `1+1+1...` and `a.a.a...` nest to the left without an open production, so the limit above did not see them. The compiler recursed over the tree and ended the process. | none yet; Sobek main and goja master have the fault |
 | Limit the nesting depth of groups in the regexp transformer | `new RegExp("(".repeat(8e6))` ended the process. | none: later versions of goja and Sobek have no such transformer |
 | Limit the size of a BigInt that a script can make | 1048576 bits. Includes goja 82fa4bf and the shift part of bae9ed6. | none yet; upstream limits only shifts, to 1 << 30 bits |
 | Stop endless native recursion before it overflows the goroutine stack | `function* g() { yield* g(); }` and a Proxy in its own prototype chain ended the process. | none yet; goja master has the fault (checked at 7afbd42) |
