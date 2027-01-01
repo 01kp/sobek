@@ -69,6 +69,9 @@ func (self Error) Error() string {
 	)
 }
 
+// maxErrors is the number of errors after which the parser reads no more of the source.
+const maxErrors = 100
+
 func (self *_parser) error(place interface{}, msg string, msgValues ...interface{}) *Error {
 	idx := file.Idx(0)
 	switch place := place.(type) {
@@ -84,9 +87,15 @@ func (self *_parser) error(place interface{}, msg string, msgValues ...interface
 		panic(fmt.Errorf("error(%T, ...)", place))
 	}
 
+	if len(self.errors) >= maxErrors {
+		return self.errors[len(self.errors)-1]
+	}
 	position := self.position(idx)
 	msg = fmt.Sprintf(msg, msgValues...)
 	self.errors.Add(position, msg)
+	if len(self.errors) == maxErrors {
+		self.stop()
+	}
 	return self.errors[len(self.errors)-1]
 }
 

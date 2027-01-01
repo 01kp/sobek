@@ -102,8 +102,10 @@ type _parser struct {
 
 	errors ErrorList
 
-	depth  int // The number of productions that are open
-	height int // At least the height of the tree that is parsed since the innermost open production started
+	depth   int  // The number of productions that are open
+	stopped bool // See stop()
+	reparse int  // The number of open arrow function parameter lists that are read a second time
+	height  int  // At least the height of the tree that is parsed since the innermost open production started
 
 	recover struct {
 		// Scratch when trying to seek to the next statement, etc.
@@ -256,9 +258,33 @@ func (self *_parser) addLink() {
 func (self *_parser) checkNesting(level int) {
 	if level == maxNestingDepth+1 {
 		self.error(self.idx, "Maximum nesting depth exceeded")
-		self.chr, self.chrOffset, self.offset = -1, self.length, self.length
-		self.token, self.literal, self.parsedLiteral, self.idx = token.EOF, "", "", self.idxOf(self.length)
+		self.stop()
 	}
+}
+
+// maxReparseNesting limits arrow functions in the parameter lists of other arrow functions. A list that was first read as
+// an expression is read again, so each level doubles the work.
+const maxReparseNesting = 6
+
+func (self *_parser) reparseArrowFuncParams(state *parserState, skipAsync bool) *ast.ParameterList {
+	self.restore(state)
+	if skipAsync {
+		self.next()
+	}
+	self.reparse++
+	defer func() { self.reparse-- }()
+	if self.reparse > maxReparseNesting && !self.stopped {
+		self.error(self.idx, "Maximum nesting depth exceeded")
+		self.stop()
+	}
+	return self.parseFunctionParameterList()
+}
+
+// stop moves the parser to the end of the source, so that every open production ends.
+func (self *_parser) stop() {
+	self.stopped = true
+	self.chr, self.chrOffset, self.offset = -1, self.length, self.length
+	self.token, self.literal, self.parsedLiteral, self.idx = token.EOF, "", "", self.idxOf(self.length)
 }
 
 func (self *_parser) next() {

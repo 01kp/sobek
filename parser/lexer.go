@@ -210,6 +210,9 @@ func (self *_parser) mark(state *parserState) *parserState {
 }
 
 func (self *_parser) restore(state *parserState) {
+	if self.stopped {
+		return
+	}
 	self.idx, self.token, self.literal, self.parsedLiteral, self.implicitSemicolon, self.insertSemicolon, self.chr, self.chrOffset, self.offset =
 		state.idx, state.tok, state.literal, state.parsedLiteral, state.implicitSemicolon, state.insertSemicolon, state.chr, state.chrOffset, state.offset
 	self.errors = self.errors[:state.errorCount]

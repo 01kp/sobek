@@ -1409,8 +1409,7 @@ func (self *_parser) parseAssignmentExpression() ast.Expression {
 			if seq, ok := left.(*ast.SequenceExpression); ok && len(self.errors) == 0 {
 				paramList = self.reinterpretSequenceAsArrowFuncParams(seq.Sequence)
 			} else {
-				self.restore(&state)
-				paramList = self.parseFunctionParameterList()
+				paramList = self.reparseArrowFuncParams(&state, false)
 			}
 		} else if async {
 			// async (x, y) => ...
@@ -1421,9 +1420,7 @@ func (self *_parser) parseAssignmentExpression() ast.Expression {
 				}()
 			}
 			if _, ok := left.(*ast.CallExpression); ok {
-				self.restore(&state)
-				self.next() // skip "async"
-				paramList = self.parseFunctionParameterList()
+				paramList = self.reparseArrowFuncParams(&state, true)
 			}
 		}
 		if paramList == nil {

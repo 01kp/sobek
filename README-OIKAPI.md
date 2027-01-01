@@ -35,6 +35,8 @@ that requires `github.com/grafana/sobek`.
 | Limit the nesting depth of groups in the regexp transformer | `new RegExp("(".repeat(8e6))` ended the process. | none: later versions of goja and Sobek have no such transformer |
 | Limit the size of a BigInt that a script can make | 1048576 bits. Includes goja 82fa4bf and the shift part of bae9ed6. | none yet; upstream limits only shifts, to 1 << 30 bits |
 | Stop endless native recursion before it overflows the goroutine stack | `function* g() { yield* g(); }` and a Proxy in its own prototype chain ended the process. | none yet; goja master has the fault (checked at 7afbd42) |
+| Limit the errors of the parser and the arrow function lists that it reads twice | 9000 labels `a:` gave 40 million errors and 4 GB. The parser adds one error for a repeated label and stops after 100 errors. `async (a = async (a = ...) => 1) => 1` doubled the work with each level; past 6 levels it is a `SyntaxError`. | none yet |
+| Limit the depth and the empty elements of an export, and chains of bound functions | `Export()` of a list of 3.5 million linked objects, a call of a long chain of bound functions, and an array with a length of 4e9 and no elements ended the process. | none yet |
 
 "Move the export cycle test to the sobek package" belongs to the first of these.
 
