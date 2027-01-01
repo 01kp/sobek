@@ -521,8 +521,8 @@ func hasInstance(val *Object, v Value) bool {
 	if v, ok := v.(*Object); ok {
 		o := val.self.getStr("prototype", nil)
 		if o1, ok := o.(*Object); ok {
-			for {
-				v = v.self.proto()
+			for proxies := 0; ; {
+				v = val.runtime.nextProto(v.self, &proxies)
 				if v == nil {
 					return false
 				}
@@ -971,6 +971,9 @@ func (g *generatorObject) tryCallDelegated(fn func() (Value, bool)) (ret Value, 
 }
 
 func (g *generatorObject) callDelegated(method func(FunctionCall) Value, v Value) (Value, bool) {
+	// The context of the generator is not on the call stack here, so function* g() { yield* g(); } does not grow it.
+	g.gen.vm.enterNative()
+	defer g.gen.vm.leaveNative()
 	res := g.val.runtime.toObject(method(FunctionCall{This: g.delegated.iterator, Arguments: []Value{v}}))
 	if iteratorComplete(res) {
 		g.delegated = nil

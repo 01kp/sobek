@@ -417,11 +417,22 @@ func (r *Runtime) objectproto_hasOwnProperty(call FunctionCall) Value {
 	}
 }
 
+// nextProto returns the prototype of o for a loop that walks a whole prototype chain. Only a Proxy can make a chain that
+// never ends, so it counts them in proxies.
+func (r *Runtime) nextProto(o objectImpl, proxies *int) *Object {
+	if _, ok := o.(*proxyObject); ok {
+		if *proxies++; *proxies > maxNativeDepth {
+			r.vm.throwStackOverflow()
+		}
+	}
+	return o.proto()
+}
+
 func (r *Runtime) objectproto_isPrototypeOf(call FunctionCall) Value {
 	if v, ok := call.Argument(0).(*Object); ok {
 		o := call.This.ToObject(r)
-		for {
-			v = v.self.proto()
+		for proxies := 0; ; {
+			v = r.nextProto(v.self, &proxies)
 			if v == nil {
 				break
 			}

@@ -377,6 +377,7 @@ type vm struct {
 
 	maxCallStackSize int
 	maxStringLength  int
+	nativeDepth      int // see enterNative()
 
 	stashAllocs int
 
@@ -918,13 +919,35 @@ func (vm *vm) saveCtx(ctx *context) {
 
 func (vm *vm) pushCtx() {
 	if len(vm.callStack) > vm.maxCallStackSize {
-		ex := &StackOverflowError{}
-		ex.stack = vm.captureStack(nil, 0)
-		panic(ex)
+		vm.throwStackOverflow()
 	}
 	vm.callStack = append(vm.callStack, context{})
 	ctx := &vm.callStack[len(vm.callStack)-1]
 	vm.saveCtx(ctx)
+}
+
+// maxNativeDepth limits recursion that does not grow the call stack, so that SetMaxCallStackSize() does not see it.
+const maxNativeDepth = 10000
+
+// enterNative starts one level of native recursion that a script can make without end, such as a property lookup
+// through a Proxy that is in its own prototype chain. The caller must defer leaveNative(). A goroutine stack overflow is a
+// fatal error, which recover() cannot catch.
+func (vm *vm) enterNative() {
+	vm.nativeDepth++
+	if vm.nativeDepth > maxNativeDepth {
+		vm.nativeDepth-- // leaveNative() is not deferred yet
+		vm.throwStackOverflow()
+	}
+}
+
+func (vm *vm) leaveNative() {
+	vm.nativeDepth--
+}
+
+func (vm *vm) throwStackOverflow() {
+	ex := &StackOverflowError{}
+	ex.stack = vm.captureStack(nil, 0)
+	panic(ex)
 }
 
 func (vm *vm) restoreCtx(ctx *context) {

@@ -459,6 +459,8 @@ func (p *proxyObject) proxyHasChecks(targetProp Value, target *Object, name fmt.
 }
 
 func (p *proxyObject) hasPropertyStr(name unistring.String) bool {
+	p.val.runtime.vm.enterNative()
+	defer p.val.runtime.vm.leaveNative()
 	target := p.target
 	if b, ok := p.checkHandler().hasStr(target, name); ok {
 		if !b {
@@ -471,6 +473,8 @@ func (p *proxyObject) hasPropertyStr(name unistring.String) bool {
 }
 
 func (p *proxyObject) hasPropertyIdx(idx valueInt) bool {
+	p.val.runtime.vm.enterNative()
+	defer p.val.runtime.vm.leaveNative()
 	target := p.target
 	if b, ok := p.checkHandler().hasIdx(target, idx); ok {
 		if !b {
@@ -483,6 +487,8 @@ func (p *proxyObject) hasPropertyIdx(idx valueInt) bool {
 }
 
 func (p *proxyObject) hasPropertySym(s *Symbol) bool {
+	p.val.runtime.vm.enterNative()
+	defer p.val.runtime.vm.leaveNative()
 	target := p.target
 	if b, ok := p.checkHandler().hasSym(target, s); ok {
 		if !b {
@@ -599,6 +605,8 @@ func (p *proxyObject) proxyGetChecks(targetProp, trapResult Value, name fmt.Stri
 }
 
 func (p *proxyObject) getStr(name unistring.String, receiver Value) Value {
+	p.val.runtime.vm.enterNative()
+	defer p.val.runtime.vm.leaveNative()
 	target := p.target
 	if receiver == nil {
 		receiver = p.val
@@ -611,6 +619,8 @@ func (p *proxyObject) getStr(name unistring.String, receiver Value) Value {
 }
 
 func (p *proxyObject) getIdx(idx valueInt, receiver Value) Value {
+	p.val.runtime.vm.enterNative()
+	defer p.val.runtime.vm.leaveNative()
 	target := p.target
 	if receiver == nil {
 		receiver = p.val
@@ -623,6 +633,8 @@ func (p *proxyObject) getIdx(idx valueInt, receiver Value) Value {
 }
 
 func (p *proxyObject) getSym(s *Symbol, receiver Value) Value {
+	p.val.runtime.vm.enterNative()
+	defer p.val.runtime.vm.leaveNative()
 	target := p.target
 	if receiver == nil {
 		receiver = p.val
@@ -655,6 +667,8 @@ func (p *proxyObject) proxySetPostCheck(targetProp, value Value, name fmt.String
 }
 
 func (p *proxyObject) proxySetStr(name unistring.String, value, receiver Value, throw bool) bool {
+	p.val.runtime.vm.enterNative()
+	defer p.val.runtime.vm.leaveNative()
 	target := p.target
 	if v, ok := p.checkHandler().setStr(target, name, value, receiver); ok {
 		if p.proxySetPreCheck(v, throw, name) {
@@ -667,6 +681,8 @@ func (p *proxyObject) proxySetStr(name unistring.String, value, receiver Value, 
 }
 
 func (p *proxyObject) proxySetIdx(idx valueInt, value, receiver Value, throw bool) bool {
+	p.val.runtime.vm.enterNative()
+	defer p.val.runtime.vm.leaveNative()
 	target := p.target
 	if v, ok := p.checkHandler().setIdx(target, idx, value, receiver); ok {
 		if p.proxySetPreCheck(v, throw, idx) {
@@ -679,6 +695,8 @@ func (p *proxyObject) proxySetIdx(idx valueInt, value, receiver Value, throw boo
 }
 
 func (p *proxyObject) proxySetSym(s *Symbol, value, receiver Value, throw bool) bool {
+	p.val.runtime.vm.enterNative()
+	defer p.val.runtime.vm.leaveNative()
 	target := p.target
 	if v, ok := p.checkHandler().setSym(target, s, value, receiver); ok {
 		if p.proxySetPreCheck(v, throw, s) {
